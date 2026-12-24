@@ -23,3 +23,20 @@ do {            \
     );\
 } while (0)     \
 
+#define STG_VEC4_PTX(ptr, reg1, reg2, reg3, reg4) \
+do {            \
+    asm volatile( \
+    "st.global.v4.f32 [%0], {%1, %2, %3, %4};" \
+    :: "l"(ptr), "f"(reg1), "f"(reg2), "f"(reg3), "f"(reg4) : "memory" \
+    );\
+} while (0)     \
+
+#define STS_VEC4_PTX(reg1, reg2, reg3, reg4, smem_ptr) \
+do {              \
+    std::uint32_t __addr {static_cast<std::uint32_t>(smem_ptr)};   \
+    asm volatile(   \
+        "st.shared.v4.f32 [%0], {%1, %2, %3, %4};" \
+        ::"r"(__addr), "f"(reg1), "f"(reg2), "f"(reg3), "f"(reg4)\
+        : "memory" \
+    );  \
+}  while(0)\
