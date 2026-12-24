@@ -15,5 +15,11 @@ do{              \
     );    \
 } while(0)
 
-
+#define LDG_VEC4_PTX(ptr, reg1, reg2, reg3, reg4) \
+do {            \
+     asm volatile( \
+        "ld.global.v4.f32 {%0, %1, %2, %3}, [%4];" \
+        :"=f"(reg1), "=f"(reg2), "=f"(reg3), "=f"(reg4) : "l"(ptr) \
+    );\
+} while (0)     \
 
