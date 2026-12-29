@@ -47,3 +47,15 @@ do {              \
         : "memory" \
     );  \
 }  while(0)
+
+#define STS_SCALAR4_ORDERED_PTX(smem_ptr, reg1, reg2, reg3, reg4) \
+do {        \
+    std::uint32_t __addr {static_cast<std::uint32_t>(smem_ptr)}; \
+    asm volatile("st.shared.f32 [%0],  %1;" \
+                "st.shared.f32 [%0+4], %2;"  \
+                "st.shared.f32 [%0+8], %3;"  \
+                "st.shared.f32 [%0+12], %4;" : \
+                :"r"(__addr), "f"(reg1), "f"(reg2), "f"(reg3), "f"(reg4) \
+                :"memory"); \
+            \
+} while (0) \
