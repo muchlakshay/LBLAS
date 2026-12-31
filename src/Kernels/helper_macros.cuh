@@ -58,4 +58,16 @@ do {        \
                 :"r"(__addr), "f"(reg1), "f"(reg2), "f"(reg3), "f"(reg4) \
                 :"memory"); \
             \
-} while (0) \
+} while (0)
+
+#define STG_SCALAR_GUARDED_PTX(global_ptr, reg, guard)   \
+do {              \
+    std::uint32_t __g {static_cast<std::uint32_t>(guard)};\
+    asm volatile(   \
+        ".reg .pred .p;"\
+        "setp.e.u32 p, %2, 1;"\
+        "@p st.global.f32 [%0], %1;" \
+        ::"l"(global_ptr), "f"(reg), "r"(__g)\
+        : "memory" \
+    );  \
+}  while(0)
