@@ -206,7 +206,7 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
             #pragma unroll
             for (uint m{}; m<16; ++m) {
                 bool guard {sub_block_idx_y+m<M && sub_block_idx_x<N};
-                STG_SCALAR_GUARDED_PTX(C+(sub_block_idx_y+m)*N+sub_block_idx_x, smem[warp_smem_c_idx+lane], guard);
+                STG_SCALAR_GUARDED_PTX(C+(sub_block_idx_y+m)*N+sub_block_idx_x, smem[warp_smem_c_idx+lane+m*32], guard);
             }
         }
     }
