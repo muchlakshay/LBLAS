@@ -96,7 +96,6 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
             const std::size_t g_y {block_a_y_offset+i+t_idx_y}, g_x{t_idx_x+block*K_};
             LDG_GUARDED_MOV0_PTX(t_work_a_idx+(i*K), t_a_buffer[i], g_x<K && g_y<M);
         }
-        // STS_VEC4_PTX(__cvta_generic_to_shared(t_smem_a_ptr2), t_a_buffer[0], t_a_buffer[1], t_a_buffer[2], t_a_buffer[3]);
 
         valid_for_b = (t_idx_x+K_*block < K) && (block_b_x_offset + t_idx_y + 3 < N );
         aligned = is_16byte_aligned(t_work_b_idx);
@@ -109,12 +108,11 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
                 LDG_GUARDED_MOV0_PTX(t_work_b_idx+i, t_b_buffer[i], g_x_b+i<N && g_y<K);
             }
         }
-        // STS_VEC4_PTX( __cvta_generic_to_shared(t_smem_b_ptr2), t_b_buffer[0], t_b_buffer[1], t_b_buffer[2], t_b_buffer[3]);
 
         #pragma unroll
         for (uint warp_k{1}; warp_k<K_; ++warp_k) {
             uint frag_idx {(warp_k-1)&1};
-            uint prefetch_frag_idx {warp_k&1};
+            uint prefetch_frag_idx {(warp_k)&1};
 
             LDS_VEC4_PTX(__cvta_generic_to_shared(block_a_ptr+warp_k*block_a_ld),
                 frag_a[prefetch_frag_idx][0], frag_a[prefetch_frag_idx][1], frag_a[prefetch_frag_idx][2], frag_a[prefetch_frag_idx][3]);
@@ -147,6 +145,12 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
         cuda::std::swap(block_a_ptr, block_a_ptr2);   cuda::std::swap(block_b_ptr, block_b_ptr2);
 
         __syncthreads();
+
+        LDS_VEC4_PTX(__cvta_generic_to_shared(block_a_ptr),    frag_a[0][0], frag_a[0][1], frag_a[0][2], frag_a[0][3]);
+        LDS_VEC4_PTX(__cvta_generic_to_shared(block_a_ptr+16), frag_a[0][4], frag_a[0][5], frag_a[0][6], frag_a[0][7]);
+
+        LDS_VEC4_PTX(__cvta_generic_to_shared(block_b_ptr),    frag_b[0][0], frag_b[0][1], frag_b[0][2], frag_b[0][3]);
+        LDS_VEC4_PTX(__cvta_generic_to_shared(block_b_ptr+32), frag_b[0][4], frag_b[0][5], frag_b[0][6], frag_b[0][7]);
     }
 
     #pragma unroll
@@ -180,12 +184,12 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
 
     uint warp_smem_c_idx {warp_id*512};
     uint t_smem_c_idx {warp_smem_c_idx+lane_y*4*32+lane_x*4};
-    float* block_C_ptr {C+blockIdx.y*N+blockIdx.x};
-
-    // out_A[0] = accumulator[0][3]+accumulator[1][3]+accumulator[2][3]+accumulator[3][3];
+    uint warp_c_x {blockIdx.x*N_+warp_x};
+    uint warp_c_y {blockIdx.y*M_+warp_y};
 
     #pragma unroll
     for (uint i {}; i<2; ++i) {
+        uint sub_block_idx_y {warp_c_y+i*16};
         #pragma unroll
         for (uint j {}; j<2; ++j) {
             __syncthreads();
@@ -197,11 +201,13 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
             }
             __syncthreads();
 
-            //...
-            //...
-            // __syncthreads();
+            uint sub_block_idx_x {warp_c_x+lane+j*32};
+
+            #pragma unroll
+            for (uint m{}; m<16; ++m) {
+                bool guard {sub_block_idx_y+m<M && sub_block_idx_x<N};
+                STG_SCALAR_GUARDED_PTX(C+(sub_block_idx_y+m)*N+sub_block_idx_x, smem[warp_smem_c_idx+lane], guard);
+            }
         }
     }
 }
-
-
