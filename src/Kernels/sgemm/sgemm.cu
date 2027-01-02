@@ -11,7 +11,7 @@ __device__ __forceinline__ bool is_16byte_aligned(const float* adrr) {
     return (reinterpret_cast<std::uintptr_t>(adrr)&0xF) == 0;
 }
 
-__global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(const float* __restrict__ A, const float* __restrict__ B,
+__global__ __launch_bounds__(256, 2) void LBLAS::kernel__::lblasSgemm__128x128x8(const float* __restrict__ A, const float* __restrict__ B,
     float* __restrict__ C, float* __restrict__ out_A, float* __restrict__ out_B, int M, int N, int K) {
 
     constexpr uint M_ {128};
@@ -171,15 +171,15 @@ __global__ __launch_bounds__(256) void LBLAS::kernel__::lblasSgemm__128x128x8(co
             frag_b[prefetch_frag_idx][4], frag_b[prefetch_frag_idx][5], frag_b[prefetch_frag_idx][6], frag_b[prefetch_frag_idx][7]);
 
         #pragma unroll
-        for (int i {}; i<K_; ++i) {
+        for (uint i {}; i<K_; ++i) {
         #pragma unroll
-            for (int j {}; j<K_; ++j) accumulator[i][j]+=frag_a[frag_idx][i]*frag_b[frag_idx][j];
+            for (uint j {}; j<K_; ++j) accumulator[i][j]+=frag_a[frag_idx][i]*frag_b[frag_idx][j];
         }
     }
     #pragma unroll
-    for (int i {}; i<K_; ++i) {
+    for (uint i {}; i<K_; ++i) {
     #pragma unroll
-        for (int j {}; j<K_; ++j) accumulator[i][j]+=frag_a[1][i]*frag_b[1][j];
+        for (uint j {}; j<K_; ++j) accumulator[i][j]+=frag_a[1][i]*frag_b[1][j];
     }
 
     uint warp_smem_c_idx {warp_id*512};
